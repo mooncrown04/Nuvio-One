@@ -95,15 +95,29 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build Debug APK
-        run: >
-          ./gradlew :app:assembleFullDebug
-          -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/nuviotv.jks
-          -Pandroid.injected.signing.store.password=android
-          -Pandroid.injected.signing.key.alias=androiddebugkey
-          -Pandroid.injected.signing.key.password=android
-          --stacktrace
+        id: build_apk
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleFullDebug \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/nuviotv.jks" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android \
+            --info --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
+
+      - name: Upload Build Diagnostics on Failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: nuviotv-build-diagnostics
+          path: |
+            ${{ runner.temp }}/gradle-build.log
+            build/reports/problems/problems-report.html
+            app/build/reports/
+          if-no-files-found: ignore
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v6
         with:
           name: nuviotv-fork-debug
